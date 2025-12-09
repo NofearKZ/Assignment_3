@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Messages - CRUD</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        body { font-family: Arial; max-width:800px; margin:20px auto; }
+        .card { border:1px solid #ccc; padding:10px; margin-bottom:8px; border-radius:6px; }
+        label{display:block;margin-top:6px;}
+        input,textarea{width:100%;padding:6px}
+    </style>
+</head>
+<body>
+<h1>Messages</h1>
+<div class="controls">
+    <input id="msgId" type="hidden">
+    <label>Sender <input id="senderId"></label>
+    <label>Recipient <input id="recipientId"></label>
+    <label>Text <textarea id="content"></textarea></label>
+    <button id="saveBtn">Save</button>
+    <button id="clearBtn">Clear</button>
+</div>
+
+<h3>List</h3>
+<div id="list"></div>
+
+<script>
+    const API = '';
+
+    function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function loadAll(){
+        $('#list').empty();
+        $.get(API + '/items', function(data){
+            data.forEach(m => {
+                const id = m.id || m._id;
+                const sender = m.senderId || m.sender_id || '—';
+                const recipient = m.recipientId || m.recipient_id || '—';
+                const created = m.createdAt || m.created_at || new Date().toISOString();
+                const content = m.content || '';
+
+                const el = $(`
+        <div class="card" data-id="${id}">
+          <div><strong>${escapeHtml(sender)}</strong> → <strong>${escapeHtml(recipient)}</strong></div>
+          <div>${escapeHtml(content)}</div>
+          <div style="font-size:12px;color:#666;">${new Date(created).toLocaleString()}</div>
+          <div style="margin-top:8px;">
+            <button class="editBtn">Change</button>
+            <button class="delBtn">Delete</button>
+          </div>
+        </div>`);
+                $('#list').append(el);
+            });
+        });
+    }
+
+    $(function(){
+        loadAll();
+
+        $('#saveBtn').click(function(){
+            const id = $('#msgId').val();
+            const payload = {
+                senderId: $('#senderId').val(),
+                recipientId: $('#recipientId').val(),
+                content: $('#content').val()
+            };
+            if (!payload.senderId || !payload.recipientId || !payload.content) { alert('Fill all fields'); return; }
+
+            if (id) {
+                $.ajax({ url: API + '/items/' + id, method: 'PUT', contentType:'application/json', data: JSON.stringify(payload), success: ()=>{ $('#msgId').val(''); loadAll(); }});
+            } else {
+                $.ajax({ url: API + '/items', method: 'POST', contentType:'application/json', data: JSON.stringify(payload), success: ()=>{ loadAll(); }});
+            }
+        });
+
+        $('#list').on('click', '.editBtn', function(){
+            const id = $(this).closest('.card').data('id');
+            $.get(API + '/items/' + id, function(m){
+                $('#msgId').val(m.id || m._id);
+                $('#senderId').val(m.senderId || m.sender_id || '');
+                $('#recipientId').val(m.recipientId || m.recipient_id || '');
+                $('#content').val(m.content || '');
+                $('html,body').animate({scrollTop:0},200);
+            });
+        });
+
+        $('#list').on('click', '.delBtn', function(){
+            if(!confirm('Delete?')) return;
+            const id = $(this).closest('.card').data('id');
+            $.ajax({ url: API + '/items/' + id, method: 'DELETE', success: loadAll });
+        });
+
+        $('#clearBtn').click(()=>{ $('#msgId').val(''); $('#senderId').val(''); $('#recipientId').val(''); $('#content').val('');});
+    });
+</script>
+</body>
+</html>
